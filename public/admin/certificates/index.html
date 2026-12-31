@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Certificates — CredVault</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/admin/applications/" class="brand"><span class="brand-badge">CV</span> CredVault Admin</a>
+      <nav class="nav-links">
+        <a href="/admin/applications/">Applications</a>
+        <a href="/admin/certificates/" class="active">Certificates</a>
+        <a href="/">Public Site</a>
+        <button type="button" class="btn-logout" onclick="logoutAdmin()">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="page-header">
+      <h1>Issued Certificates</h1>
+      <p>View all issued certificates and revoke records when necessary.</p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Issued</div>
+        <div class="stat-value" id="statTotal">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Valid</div>
+        <div class="stat-value" id="statValid" style="color: var(--success);">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Revoked</div>
+        <div class="stat-value" id="statRevoked" style="color: var(--danger);">-</div>
+      </div>
+    </div>
+
+    <div id="feedback"></div>
+
+    <div class="card">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Certificate ID</th>
+              <th>App ID</th>
+              <th>Holder Name</th>
+              <th>Phone</th>
+              <th>Issued On</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="certificatesBody">
+            <tr><td colspan="7" class="empty-state">Loading certificates...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    &copy; 2026 CredVault — Digital Certificate Issuing &amp; Verification Platform
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    requireAdminAuth();
+
+    const tbody = document.getElementById("certificatesBody");
+    const feedback = document.getElementById("feedback");
+
+    async function loadCertificates() {
+      try {
+        const res = await apiRequest("/admin/certificates", { auth: true });
+        const certs = res.certificates || [];
+
+        document.getElementById("statTotal").textContent = certs.length;
+        document.getElementById("statValid").textContent = certs.filter((c) => c.status === "Valid").length;
+        document.getElementById("statRevoked").textContent = certs.filter((c) => c.status === "Revoked").length;
+
+        if (certs.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No certificates issued yet.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = certs
+          .map(
+            (cert) => `
+          <tr>
+            <td><strong>${cert.certificateId}</strong></td>
+            <td>${cert.applicationId}</td>
+            <td>${cert.name}</td>
+            <td>${cert.phone}</td>
+            <td>${formatDate(cert.issuedOn)}</td>
+            <td>${statusBadge(cert.status)}</td>
+            <td>
+              ${
+                cert.status === "Valid"
+                  ? `<button class="btn btn-danger btn-sm" onclick="handleRevoke('${cert.certificateId}')">Revoke</button>`
+                  : `<span style="font-size: 0.85rem; color: var(--muted);">Revoked</span>`
+              }
+            </td>
+          </tr>
+        `
+          )
+          .join("");
+      } catch (err) {
+        feedback.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    async function handleRevoke(certificateId) {
+      if (!confirm(`Are you sure you want to revoke certificate ${certificateId}?`)) return;
+
+      feedback.innerHTML = `<div class="alert alert-info">Revoking ${certificateId}...</div>`;
+      try {
+        const res = await apiRequest(`/admin/certificates/${encodeURIComponent(certificateId)}/revoke`, {
+          method: "PATCH",
+          auth: true,
+        });
+        feedback.innerHTML = `<div class="alert alert-success">${res.message}</div>`;
+        await loadCertificates();
+      } catch (err) {
+        feedback.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    loadCertificates();
+  </script>
+</body>
+</html>

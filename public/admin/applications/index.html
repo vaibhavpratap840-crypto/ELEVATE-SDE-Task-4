@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Applications — CredVault</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/admin/applications/" class="brand"><span class="brand-badge">CV</span> CredVault Admin</a>
+      <nav class="nav-links">
+        <a href="/admin/applications/" class="active">Applications</a>
+        <a href="/admin/certificates/">Certificates</a>
+        <a href="/">Public Site</a>
+        <button type="button" class="btn-logout" onclick="logoutAdmin()">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="page-header">
+      <h1>Certificate Applications</h1>
+      <p>Review citizen requests, approve to issue a certificate, or reject invalid applications.</p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Applications</div>
+        <div class="stat-value" id="statTotal">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pending</div>
+        <div class="stat-value" id="statPending" style="color: var(--warning);">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Approved</div>
+        <div class="stat-value" id="statApproved" style="color: var(--success);">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Rejected</div>
+        <div class="stat-value" id="statRejected" style="color: var(--danger);">-</div>
+      </div>
+    </div>
+
+    <div id="feedback"></div>
+
+    <div class="card">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>App ID</th>
+              <th>Name</th>
+              <th>Phone</th>
+              <th>Location</th>
+              <th>Submitted</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="applicationsBody">
+            <tr><td colspan="7" class="empty-state">Loading applications...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    &copy; 2026 CredVault — Digital Certificate Issuing &amp; Verification Platform
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    requireAdminAuth();
+
+    const tbody = document.getElementById("applicationsBody");
+    const feedback = document.getElementById("feedback");
+
+    async function loadApplications() {
+      try {
+        const res = await apiRequest("/admin/applications", { auth: true });
+        const apps = res.applications || [];
+
+        document.getElementById("statTotal").textContent = apps.length;
+        document.getElementById("statPending").textContent = apps.filter((a) => a.status === "Pending").length;
+        document.getElementById("statApproved").textContent = apps.filter((a) => a.status === "Approved").length;
+        document.getElementById("statRejected").textContent = apps.filter((a) => a.status === "Rejected").length;
+
+        if (apps.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No applications submitted yet.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = apps
+          .map(
+            (app) => `
+          <tr>
+            <td><strong>${app.applicationId}</strong></td>
+            <td>${app.name}</td>
+            <td>${app.phone}</td>
+            <td>${app.city}, ${app.state}</td>
+            <td>${formatDate(app.submittedAt)}</td>
+            <td>${statusBadge(app.status)}</td>
+            <td>
+              ${
+                app.status === "Pending"
+                  ? `<div class="action-group">
+                      <button class="btn btn-success btn-sm" onclick="handleApprove('${app.applicationId}')">Issue</button>
+                      <button class="btn btn-danger btn-sm" onclick="handleReject('${app.applicationId}')">Reject</button>
+                    </div>`
+                  : app.certificateId
+                  ? `<span style="font-size: 0.85rem; color: var(--muted);">Issued: <strong>${app.certificateId}</strong></span>`
+                  : `<span style="font-size: 0.85rem; color: var(--muted);">No actions</span>`
+              }
+            </td>
+          </tr>
+        `
+          )
+          .join("");
+      } catch (err) {
+        feedback.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    async function handleApprove(applicationId) {
+      feedback.innerHTML = `<div class="alert alert-info">Issuing certificate for ${applicationId}...</div>`;
+      try {
+        const res = await apiRequest(`/admin/applications/${encodeURIComponent(applicationId)}/approve`, {
+          method: "PATCH",
+          auth: true,
+        });
+        feedback.innerHTML = `<div class="alert alert-success">${res.message}</div>`;
+        await loadApplications();
+      } catch (err) {
+        feedback.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    async function handleReject(applicationId) {
+      const reason = prompt(`Enter optional rejection reason for ${applicationId}:`);
+      if (reason === null) return;
+
+      feedback.innerHTML = `<div class="alert alert-info">Rejecting ${applicationId}...</div>`;
+      try {
+        const res = await apiRequest(`/admin/applications/${encodeURIComponent(applicationId)}/reject`, {
+          method: "PATCH",
+          auth: true,
+          body: { reason },
+        });
+        feedback.innerHTML = `<div class="alert alert-success">${res.message}</div>`;
+        await loadApplications();
+      } catch (err) {
+        feedback.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    loadApplications();
+  </script>
+</body>
+</html>

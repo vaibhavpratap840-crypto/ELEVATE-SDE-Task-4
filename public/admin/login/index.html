@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login — CredVault</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="brand"><span class="brand-badge">CV</span> CredVault</a>
+      <nav class="nav-links">
+        <a href="/">Home</a>
+        <a href="/request/">Request Certificate</a>
+        <a href="/track/">Track Application</a>
+        <a href="/verify/">Verify Certificate</a>
+        <a href="/admin/login/" class="active">Admin Portal</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="card card-narrow" style="max-width: 440px;">
+      <div class="page-header">
+        <h1>Admin Login</h1>
+        <p>Sign in to manage certificate applications and issued records.</p>
+      </div>
+
+      <div id="feedback"></div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" placeholder="admin" required />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" placeholder="••••••••" required />
+        </div>
+        <button type="submit" id="loginBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
+          Sign In
+        </button>
+      </form>
+
+      <p style="font-size: 0.82rem; color: var(--muted); margin-top: 1.1rem; text-align: center;">
+        Default credentials: <strong>admin</strong> / <strong>admin</strong>
+      </p>
+    </div>
+  </main>
+
+  <footer>
+    &copy; 2026 CredVault — Digital Certificate Issuing &amp; Verification Platform
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (getAdminToken()) {
+      window.location.href = "/admin/applications/";
+    }
+
+    const loginForm = document.getElementById("loginForm");
+    const feedback = document.getElementById("feedback");
+    const loginBtn = document.getElementById("loginBtn");
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      feedback.innerHTML = "";
+      loginBtn.disabled = true;
+      loginBtn.textContent = "Signing in...";
+
+      try {
+        const res = await apiRequest("/admin/login", {
+          method: "POST",
+          body: {
+            username: document.getElementById("username").value.trim(),
+            password: document.getElementById("password").value,
+          },
+        });
+
+        setAdminToken(res.token);
+        window.location.href = "/admin/applications/";
+      } catch (err) {
+        feedback.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+        loginBtn.disabled = false;
+        loginBtn.textContent = "Sign In";
+      }
+    });
+  </script>
+</body>
+</html>

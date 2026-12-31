@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Track Application — CredVault</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="brand"><span class="brand-badge">CV</span> CredVault</a>
+      <nav class="nav-links">
+        <a href="/">Home</a>
+        <a href="/request/">Request Certificate</a>
+        <a href="/track/" class="active">Track Application</a>
+        <a href="/verify/">Verify Certificate</a>
+        <a href="/admin/login/">Admin Portal</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="card card-narrow">
+      <div class="page-header">
+        <h1>Track Application</h1>
+        <p>Enter your Application ID (e.g., APP-0001) to check its live status.</p>
+      </div>
+
+      <form id="trackForm" style="display: flex; gap: 0.6rem;">
+        <input type="text" id="applicationId" placeholder="Enter Application ID (e.g. APP-0001)" required />
+        <button type="submit" id="trackBtn" class="btn btn-primary">Track</button>
+      </form>
+
+      <div id="result"></div>
+    </div>
+  </main>
+
+  <footer>
+    &copy; 2026 CredVault — Digital Certificate Issuing &amp; Verification Platform
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const trackForm = document.getElementById("trackForm");
+    const appIdInput = document.getElementById("applicationId");
+    const trackBtn = document.getElementById("trackBtn");
+    const resultDiv = document.getElementById("result");
+
+    async function fetchStatus(id) {
+      const cleanId = id.trim().replace(/^#/, "");
+      if (!cleanId) return;
+
+      resultDiv.innerHTML = `<div class="alert alert-info">Searching database...</div>`;
+      trackBtn.disabled = true;
+
+      try {
+        const data = await apiRequest(`/applications/track/${encodeURIComponent(cleanId)}`);
+        resultDiv.innerHTML = `
+          <div class="detail-list" style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+            <div class="detail-row">
+              <span class="detail-label">Application ID</span>
+              <span class="detail-value">${data.applicationId}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Applicant Name</span>
+              <span class="detail-value">${data.name}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Status</span>
+              <span class="detail-value">${statusBadge(data.status)}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Submitted On</span>
+              <span class="detail-value">${formatDate(data.submittedAt)}</span>
+            </div>
+            ${data.certificateId ? `
+            <div class="detail-row">
+              <span class="detail-label">Certificate ID</span>
+              <span class="detail-value">
+                <a href="/verify/?id=${encodeURIComponent(data.certificateId)}" style="color: var(--primary);">
+                  ${data.certificateId} (Verify &rarr;)
+                </a>
+              </span>
+            </div>` : ""}
+            ${data.rejectionReason ? `
+            <div class="detail-row">
+              <span class="detail-label">Rejection Reason</span>
+              <span class="detail-value" style="color: var(--danger);">${data.rejectionReason}</span>
+            </div>` : ""}
+          </div>
+        `;
+      } catch (err) {
+        resultDiv.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      } finally {
+        trackBtn.disabled = false;
+      }
+    }
+
+    trackForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      fetchStatus(appIdInput.value);
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("id")) {
+      appIdInput.value = params.get("id");
+      fetchStatus(params.get("id"));
+    }
+  </script>
+</body>
+</html>

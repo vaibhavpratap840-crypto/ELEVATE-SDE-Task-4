@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Request Certificate — CredVault</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="brand"><span class="brand-badge">CV</span> CredVault</a>
+      <nav class="nav-links">
+        <a href="/">Home</a>
+        <a href="/request/" class="active">Request Certificate</a>
+        <a href="/track/">Track Application</a>
+        <a href="/verify/">Verify Certificate</a>
+        <a href="/admin/login/">Admin Portal</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="card card-narrow">
+      <div class="page-header">
+        <h1>Request a Certificate</h1>
+        <p>Enter your details below to submit a new certificate application.</p>
+      </div>
+
+      <div id="feedback"></div>
+
+      <form id="requestForm">
+        <div class="form-group">
+          <label for="name">Full Name *</label>
+          <input type="text" id="name" name="name" placeholder="e.g. Aarav Sharma" required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="phone">Phone Number (10 digits) *</label>
+            <input type="tel" id="phone" name="phone" placeholder="e.g. 9876543210" maxlength="10" required />
+          </div>
+
+          <div class="form-group">
+            <label for="gender">Gender *</label>
+            <select id="gender" name="gender" required>
+              <option value="">Select Gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="city">City *</label>
+            <input type="text" id="city" name="city" placeholder="e.g. Lucknow" required />
+          </div>
+
+          <div class="form-group">
+            <label for="state">State *</label>
+            <input type="text" id="state" name="state" placeholder="e.g. Uttar Pradesh" required />
+          </div>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
+          Submit Application
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <footer>
+    &copy; 2026 CredVault — Digital Certificate Issuing &amp; Verification Platform
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const form = document.getElementById("requestForm");
+    const feedback = document.getElementById("feedback");
+    const submitBtn = document.getElementById("submitBtn");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      feedback.innerHTML = "";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting...";
+
+      const payload = {
+        name: document.getElementById("name").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        gender: document.getElementById("gender").value,
+        city: document.getElementById("city").value.trim(),
+        state: document.getElementById("state").value.trim(),
+      };
+
+      try {
+        const res = await apiRequest("/applications", {
+          method: "POST",
+          body: payload,
+        });
+
+        feedback.innerHTML = `
+          <div class="alert alert-success">
+            <strong>${res.message}</strong><br />
+            Your Application ID: <strong>${res.applicationId}</strong> (Status: ${statusBadge(res.status)})<br />
+            <a href="/track/?id=${encodeURIComponent(res.applicationId)}" style="color: inherit; font-weight: 600;">
+              Track this application &rarr;
+            </a>
+          </div>
+        `;
+        form.reset();
+      } catch (err) {
+        feedback.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Submit Application";
+      }
+    });
+  </script>
+</body>
+</html>
